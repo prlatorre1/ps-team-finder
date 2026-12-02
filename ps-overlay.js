@@ -194,7 +194,7 @@ const leaves=()=>[...document.querySelectorAll('.n-UILabel')].map(e=>e.textConte
 const IMPNAME=t=>{t=String(t).toUpperCase().trim();if(!t||/NO IMPRINT/.test(t))return '';t=t.replace(/^SPEED/,'AGI').replace(/^DEFENSE/,'DEF').replace(/^KNOWLEDGE/,'INT').replace(/^HEALTH/,'HP').replace(/^CIRCLE OF /,'CIRCLE_').replace(/\s+(\d)$/,'$1').replace(/\s+/g,'_');return IMPS.has(t)?t:''};
 const NPCPCT=id=>{const g=GL.get(id);return g&&g.s[2]>g.s[0]?[0,20,40,20,20,0]:[40,20,0,20,20,0]};
 const QBYNAME=new Map(QD.q.map(q=>[q[0],q]));const QNAMES=[...QBYNAME.keys()].sort((a,b)=>b.length-a.length);
-const BTBYNAME=new Map(QD.bt.map(b=>[b[0],b]));
+const BTBYNAME=new Map(QD.bt.map(b=>[b[0],b]));const ZNAME=new Map(QD.zones.map(z=>[z[0],z[1]]));
 function scan(){
  const lv=document.querySelector('.n-CCLabelStatusLevel');if(lv)ST.lvl=numIn(lv.textContent)||ST.lvl;
  const mo=[...document.querySelectorAll('.n-CCLabelStatusMoney')].find(e=>e.textContent.includes('$'));if(mo)ST.money=numIn(mo.textContent)||ST.money;
@@ -204,7 +204,7 @@ function scan(){
  // Guards list + the PvP bar above it
  const guardRows=rows.filter(r=>[...r.querySelectorAll('.nbgi')].some(b=>/pet_list_bg_normal/.test(getComputedStyle(b).backgroundImage)));
  if(guardRows.length){const m=new Map();for(const r of guardRows){const ids=spritesIn(r);const rk=numIn((r.innerText.match(/Rank\s*\d+/)||[''])[0]);if(ids.length){const id=ids[0];m.set(id,Math.max(rk,m.get(id)||0))}else ST.unknown.add(r.innerText.replace(/\s+/g,' ').replace(/Rank \d+|[☆★]/g,'').trim())}
-  if(m.size){ST.owned=m;ST.ownedSeen=true}
+  if(m.size){ST.owned=m;ST.ownedSeen=true;ST.order=guardRows.map(r=>spritesIn(r)[0]||'')}
   const lab=[...document.querySelectorAll('.n-UILabel')].find(e=>/PVP Guards/i.test(e.textContent));if(lab){let c=lab.parentElement;for(let k=0;k<6&&c&&!c.querySelector('.nrow');k++)c=c.parentElement;if(c){const ids=[];for(const el of c.querySelectorAll('.nbgi,img')){if(el.closest('.nrow'))continue;const s=spritesIn({querySelectorAll:()=>[el]});if(s.length&&!ids.includes(s[0]))ids.push(s[0])}if(ids.length)ST.pvp=ids.slice(0,3)}}}
  // Shop › Guards
  const shopRows=rows.filter(r=>r.querySelector('.n-ShopPetTableViewCell'));
@@ -213,18 +213,24 @@ function scan(){
    if(short||rk>ST.lvl||(ST.money&&cost>ST.money)){if(!owned)lk.push({id,rk,cost,short})}else b.add(id)}
   ST.buy=b;ST.locked=lk;ST.shopSeen=true}
  // Quest lists (story zones and the Beast Plain)
- for(const r of rows){const t=r.innerText.replace(/\s+/g,' ');const m=t.match(/\$([\d,]+)\s+(\d[\d,]*)EXP\s+EN:\s*(\d+)/);if(!m)continue;const exp=numIn(m[2]),en=+m[3];if(!en)continue;
+ let listZone='';const added=[];for(const r of rows){const t=r.innerText.replace(/\s+/g,' ');const m=t.match(/\$([\d,]+)\s+(\d[\d,]*)EXP\s+EN:\s*(\d+)/);if(!m)continue;const exp=numIn(m[2]),en=+m[3];if(!en)continue;
   let name='',team=[];const rare=t.match(/\[RARE\]\s*(.+?)\s+Appeared!/);const rk=t.match(/Rank\s+(\d+)\s+([A-Z]+)/);const boss=t.match(/Boss rank:\s*(\d+)/);
   if(rare){name='[RARE] '+rare[1];const id=NAME2ID.get(rare[1]);if(id&&rk)team=[[id.slice(4),+rk[1]]]}
   else{name=QNAMES.find(n=>t.includes(n))||'';if(!name){for(const n of BTBYNAME.keys())if(t.includes(n)){name=n;break}}
    const q=QBYNAME.get(name);if(q&&q[4].length)team=q[4];else{const bt=BTBYNAME.get(name);if(bt&&bt[3]&&rk)team=[[bt[3],+rk[1]]]}
    if(!name)name=t.replace(/^(Fight|Explore|Collect|Hear|Patrol|Visit|Study|Perform)\s+/,'').replace(/Rank \d+ [A-Z]+\s*|Boss rank: \d+\s*/,'').replace(/\s*\$.*$/,'').slice(0,40)}
   if(boss&&!team.length){const q=QBYNAME.get(name);if(q&&q[4].length)team=q[4]}
-  ST.quests.set(name,{name,exp,en,team,rk:rk?+rk[1]:boss?+boss[1]:0,ty:rk?rk[2]:'',seen:Date.now()})}
+  const qd=QBYNAME.get(name);let zone=qd?(ZNAME.get(qd[1])||''):BTBYNAME.has(name)?'The Beast Plain':'';if(zone)listZone=zone;
+  added.push(name);ST.quests.set(name,{name,exp,en,team,zone,rk:rk?+rk[1]:boss?+boss[1]:0,ty:rk?rk[2]:'',seen:Date.now()})}
+ if(listZone)for(const n of added){const q=ST.quests.get(n);if(q&&!q.zone)q.zone=listZone}
  // Guard detail page
  const bt=[...document.querySelectorAll('.n-UILabel')].filter(e=>e.textContent.trim()==='BODY TYPE'&&e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden').pop();
  if(bt){let c=bt;while(c&&!/IMPRINT/.test(c.innerText))c=c.parentElement;if(c){const t=c.innerText.replace(/\s+/g,' ');const st=['ATK','DEF','MATK','MDEF','SPD','INT'].map(k=>{const m=t.match(new RegExp('\\b'+k+'\\s+(\\d+)'));return m?+m[1]:null});const rk=numIn((t.match(/Rank\s*\d+/)||[''])[0]);const im=(t.match(/INT\s+\d+\s+(.*?)\s*IMPRINT/)||['',''])[1];
-   let id=spritesIn(c)[0];if(!id){const nm=(t.match(/([A-Z][A-Z .()\-]+?)\s+Rank\s+\d+/)||['',''])[1].trim();id=NAME2ID.get(nm)}
+   const nmD=(t.match(/([A-Z][A-Z .()\-]+?)\s+Rank\s+\d+/)||['',''])[1].trim();const pg=document.body.innerText.match(/‹\s*(\d+)\s*\/\s*(\d+)\s*›/);
+   const key=w=>w.replace(/[^A-Z]/g,'').slice(0,5);const shown=[...(t.split('BODY TYPE')[1]||'').matchAll(/([A-Z][A-Z .']+?)\s+\d+\s+M?ATK\b/g)].map(m=>key(m[1]));
+   const cands=[...GL.values()].filter(g=>g.n===nmD||g.n.startsWith(nmD+' ('));let id='';
+   const byPg=pg&&ST.order&&ST.order[+pg[1]-1];if(byPg&&cands.some(g=>g.id===byPg))id=byPg;
+   if(!id&&cands.length){const sc=g=>(ST.owned.has(g.id)?5:0)+g.sk.filter(k=>shown.includes(key(k.nm.toUpperCase()))).length-(g.sk.length>shown.length?1:0);id=cands.sort((a,b)=>sc(b)-sc(a))[0].id}
    if(id&&st.every(x=>x!==null))ST.detail={id,rk,st,imp:IMPNAME(im.replace(/[-()]/g,' ').trim())}}}
  // Summoner List (PvP)
  const opp=rows.filter(r=>/Level\s*\d+/.test(r.innerText)&&r.querySelector('img'));
@@ -300,7 +306,7 @@ function questWin(q){if(!q.team.length||!ST.lvl)return null;const k=q.name+'|'+t
 // ---- Quests tab ----
 function renderQuests(){const v=$('#qv');const qs=[...ST.quests.values()].sort((a,b)=>b.exp/b.en-a.exp/a.en);
  if(!qs.length){v.innerHTML='<p class="empty">Open any quest area (or the Beast Plain) and I’ll rank its quests by EXP per EN and check your win chance. Every area you open adds to the list.</p>';return}
- v.innerHTML='<p class="sub">Best EXP per EN first, from the quest lists you’ve opened. Win chance uses '+esc(teamName()||'your guards')+'.</p><ul class="list">'+qs.slice(0,25).map(q=>{const w=questWin(q);return'<li><span class="nm">'+esc(q.name)+'</span><span class="big">'+Math.round(q.exp/q.en)+' EXP/EN</span><span class="meta">'+q.exp+' EXP for '+q.en+' EN'+(q.rk?' · rank '+q.rk+(q.ty?' '+esc(q.ty):''):'')+(w===null?'':' · <b class="'+pctCls(w)+'">win '+Math.round(w*100)+'%</b>')+'</span></li>'}).join('')+'</ul><p class="fine">Rare spawns ([RARE]) show up for a while only. A lost fight still costs EN, so skip anything under about 60%.</p>'}
+ v.innerHTML='<p class="sub">Best EXP per EN first, from the quest lists you’ve opened. Win chance uses '+esc(teamName()||'your guards')+'.</p><ul class="list">'+qs.slice(0,25).map(q=>{const w=questWin(q);return'<li><span class="nm">'+esc(q.name)+'</span><span class="big">'+Math.round(q.exp/q.en)+' EXP/EN</span><span class="meta">'+(q.zone?'<b>'+esc(q.zone)+'</b> · ':'')+q.exp+' EXP for '+q.en+' EN'+(q.rk?' · rank '+q.rk+(q.ty?' '+esc(q.ty):''):'')+(w===null?'':' · <b class="'+pctCls(w)+'">win '+Math.round(w*100)+'%</b>')+'</span></li>'}).join('')+'</ul><p class="fine">Rare spawns ([RARE]) show up for a while only. A lost fight still costs EN, so skip anything under about 60%.</p>'}
 // ---- Stats tab ----
 function renderStats(){const v=$('#sv');const d=ST.detail;if(!d){v.innerHTML='<p class="empty">Open any guard’s detail page (Guards › tap the arrow) and I’ll show how to spend its points.</p>';return}
  const g=GL.get(d.id);const rk=d.rk||rankOf(d.id);const pts=ptsOf(rk);const rec=allocPts(pts,g.bd);const L=['ATK','DEF','MATK','MDEF','SPD','INT'];
@@ -347,8 +353,8 @@ const openSplit=()=>{const w=window.open('','ps-finder-split');if(!w){$('.res').
 $('.fab').onclick=()=>{if(win&&!win.closed){try{win.focus()}catch(e){}return}panel.hidden=!panel.hidden;if(!panel.hidden)scan()};
 $('.x').onclick=()=>{panel.hidden=true};$('.split').onclick=openSplit;
 document.documentElement.appendChild(host);
-let tm=0;const mo=new MutationObserver(()=>{clearTimeout(tm);tm=setTimeout(scan,400)});mo.observe(document.body,{childList:true,subtree:true});
-window.__psFinder={toggle:()=>{if(win&&!win.closed){try{win.focus()}catch(e){}return}panel.hidden=!panel.hidden;if(!panel.hidden)scan()}};
+let tm=0;const mo=new MutationObserver(()=>{clearTimeout(tm);tm=setTimeout(scan,400)});mo.observe(document.body,{childList:true,subtree:true,characterData:true});
+window.__psFinder={st:ST,scan:()=>scan(),toggle:()=>{if(win&&!win.closed){try{win.focus()}catch(e){}return}panel.hidden=!panel.hidden;if(!panel.hidden)scan()}};
 scan();panel.hidden=false;
 
 })();
