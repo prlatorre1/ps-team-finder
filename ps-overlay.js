@@ -232,7 +232,7 @@ function scan(){
  if(added.length)stamp('quests');
  for(const k of [...ST.chains.keys()])if(!/\|\d+\|\d+$/.test(k))ST.chains.delete(k);
  if(listZone&&groups.length){const seen=new Set(groups.map(g=>listZone+'|'+g.money+'|'+g.bonus));for(const [k,c] of [...ST.chains])if(c.zone===listZone&&!seen.has(k))ST.chains.delete(k)}
- if(listZone&&added.length){const seenQ=new Set(added);for(const [n,q] of [...ST.quests])if(q.zone===listZone&&!seenQ.has(n)&&!/^\[RARE\]/.test(n))ST.quests.delete(n)}
+ if(listZone&&added.length){const seenQ=new Set(added);for(const [n,q] of [...ST.quests])if((q.zone===listZone||(/^\[RARE\]/.test(n)&&!q.zone))&&!seenQ.has(n))ST.quests.delete(n)}
  for(const g of groups){const key=(listZone||'?')+'|'+g.money+'|'+g.bonus;if(!g.q.length){ST.chains.delete(key);continue}ST.chains.set(key,{...g,zone:listZone,n:groups.length})}
  // Guard detail page
  const bt=[...document.querySelectorAll('.n-UILabel')].filter(e=>e.textContent.trim()==='BODY TYPE'&&e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden').pop();
