@@ -222,7 +222,7 @@ function scan(){
   if(boss&&!team.length){const q=QBYNAME.get(name);if(q&&q[4].length)team=q[4]}
   ST.quests.set(name,{name,exp,en,team,rk:rk?+rk[1]:boss?+boss[1]:0,ty:rk?rk[2]:'',seen:Date.now()})}
  // Guard detail page
- const bt=[...document.querySelectorAll('.n-UILabel')].find(e=>e.textContent.trim()==='BODY TYPE');
+ const bt=[...document.querySelectorAll('.n-UILabel')].filter(e=>e.textContent.trim()==='BODY TYPE'&&e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden').pop();
  if(bt){let c=bt;while(c&&!/IMPRINT/.test(c.innerText))c=c.parentElement;if(c){const t=c.innerText.replace(/\s+/g,' ');const st=['ATK','DEF','MATK','MDEF','SPD','INT'].map(k=>{const m=t.match(new RegExp('\\b'+k+'\\s+(\\d+)'));return m?+m[1]:null});const rk=numIn((t.match(/Rank\s*\d+/)||[''])[0]);const im=(t.match(/INT\s+\d+\s+(.*?)\s*IMPRINT/)||['',''])[1];
    let id=spritesIn(c)[0];if(!id){const nm=(t.match(/([A-Z][A-Z .()\-]+?)\s+Rank\s+\d+/)||['',''])[1].trim();id=NAME2ID.get(nm)}
    if(id&&st.every(x=>x!==null))ST.detail={id,rk,st,imp:IMPNAME(im.replace(/[-()]/g,' ').trim())}}}
@@ -278,6 +278,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 let tab='team';
 panel.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;panel.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-selected',String(x===b)));panel.querySelectorAll('section').forEach(s=>s.hidden=s.dataset.p!==tab);scan()});
 const nm=id=>{const g=GL.get(id);return g?g.n:id};
+const rankOf=id=>Math.min(ST.lvl||80,ST.owned.get(id)||ST.lvl||1);const ptsOf=rk=>Math.max(0,(rk-1)*10);
 const pctCls=p=>p>=.75?'good':p>=.45?'mid':'bad';
 const clock=ms=>new Date(Date.now()+ms).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
 const dur=s=>s<90?Math.round(s)+' s':s<5400?Math.round(s/60)+' min':(s/3600).toFixed(1)+' h';
@@ -301,10 +302,9 @@ function renderQuests(){const v=$('#qv');const qs=[...ST.quests.values()].sort((
  if(!qs.length){v.innerHTML='<p class="empty">Open any quest area (or the Beast Plain) and I’ll rank its quests by EXP per EN and check your win chance. Every area you open adds to the list.</p>';return}
  v.innerHTML='<p class="sub">Best EXP per EN first, from the quest lists you’ve opened. Win chance uses '+esc(teamName()||'your guards')+'.</p><ul class="list">'+qs.slice(0,25).map(q=>{const w=questWin(q);return'<li><span class="nm">'+esc(q.name)+'</span><span class="big">'+Math.round(q.exp/q.en)+' EXP/EN</span><span class="meta">'+q.exp+' EXP for '+q.en+' EN'+(q.rk?' · rank '+q.rk+(q.ty?' '+esc(q.ty):''):'')+(w===null?'':' · <b class="'+pctCls(w)+'">win '+Math.round(w*100)+'%</b>')+'</span></li>'}).join('')+'</ul><p class="fine">Rare spawns ([RARE]) show up for a while only. A lost fight still costs EN, so skip anything under about 60%.</p>'}
 // ---- Stats tab ----
-function renderStats(){const v=$('#sv');const d=ST.detail;if(!d){v.innerHTML='<p class="empty">Open any guard’s detail page (Guards › tap the arrow) and I’ll compare its stats with the best split.</p>';return}
- const g=GL.get(d.id);const rk=d.rk||ST.owned.get(d.id)||ST.lvl;const base=view({g,rank:rk,up:[0,0,0,0,0,0],imp:d.imp}).st;const have=d.st.reduce((a,x,i)=>a+Math.max(0,x-base[i]),0);const pts=Math.max((rk-1)*10,have);const rec=allocPts(pts,g.bd);const tgt=base.map((b,i)=>b+rec[i]);const L=['ATK','DEF','MATK','MDEF','SPD','INT'];
- const diff=d.st.map((x,i)=>tgt[i]-x);const moves=L.map((l,i)=>diff[i]?(diff[i]>0?'+':'')+diff[i]+' '+l:'').filter(Boolean);
- v.innerHTML='<div class="g"><b>'+esc(g.n)+'</b> <span class="pw">rank '+rk+(d.imp?' · '+esc(IMPNM.get(d.imp)||d.imp):'')+'</span><table class="cmp"><tr><th></th>'+L.map(l=>'<th>'+l+'</th>').join('')+'</tr><tr><th>Now</th>'+d.st.map(x=>'<td>'+x+'</td>').join('')+'</tr><tr><th>Best</th>'+tgt.map(x=>'<td>'+x+'</td>').join('')+'</tr><tr><th>Change</th>'+diff.map(x=>'<td class="'+(x>0?'up':x<0?'dn':'z')+'">'+(x>0?'+':'')+x+'</td>').join('')+'</tr></table>'+(moves.length?'<p class="sk"><span>Reset the points (it’s free) and aim for the Best row.</span></p>':'<p class="sk good">Already on the best split.</p>')+'</div><p class="fine">Best = the guard’s own stats plus its '+pts+' points split the recommended way. Training stars (★) count toward that total, so if a starred stat can’t move, small differences are fine.</p>'}
+function renderStats(){const v=$('#sv');const d=ST.detail;if(!d){v.innerHTML='<p class="empty">Open any guard’s detail page (Guards › tap the arrow) and I’ll show how to spend its points.</p>';return}
+ const g=GL.get(d.id);const rk=d.rk||rankOf(d.id);const pts=ptsOf(rk);const rec=allocPts(pts,g.bd);const L=['ATK','DEF','MATK','MDEF','SPD','INT'];
+ v.innerHTML='<div class="g"><b>'+esc(g.n)+'</b> <span class="pw">rank '+rk+' · '+pts+' points'+(d.imp?' · '+esc(IMPNM.get(d.imp)||d.imp):'')+'</span><table class="cmp"><tr><th></th>'+L.map(l=>'<th>'+l+'</th>').join('')+'</tr><tr><th>Put</th>'+rec.map(x=>'<td'+(x?'':' class="z"')+'>'+x+'</td>').join('')+'</tr><tr><th>Now</th>'+d.st.map(x=>'<td class="z">'+x+'</td>').join('')+'</tr></table><p class="sk"><span>Reset its points (free), then put them in as the <b>Put</b> row says. That’s all '+pts+' points.</span></p>'+skills(g)+'</div><p class="fine">The <b>Now</b> row is the guard’s full stats from the screen (its own stats plus points and training), shown for reference. The Team tab gives the same split for this guard.</p>'}
 // ---- Level 80 tab ----
 const zoneMin=new Map(QD.zones.map(z=>[z[0],z[2]]));
 function bestRate(L){let best=0,src='';for(const q of QD.q){if(!q[2]||!q[3]||q[5])continue;if((zoneMin.get(q[1])||1)>L)continue;if(/Final Fight|\[DAILY\]/.test(q[0]))continue;if(q[4].length&&Math.max(...q[4].map(t=>t[1]))>L+4)continue;const r=q[3]/q[2];if(r>best){best=r;src=q[0]+' ('+(QD.zones.find(z=>z[0]===q[1])||['','?'])[1]+')'}}
@@ -335,8 +335,8 @@ $('.go').onclick=async()=>{scan();if(busy||!ST.ownedSeen)return;busy=true;render
  ST.lastTeam={ids:r.ids,imps:r.imps};simCache.clear();pvpCache.clear();
  const OLv=OL||L;const f0=x=>Math.round(x).toLocaleString();
  let h=r.nd?'<p class="sub">Vs '+r.nd+' level-'+OLv+' training dummies: <b>'+f0(r.tdo)+'</b> TDO, <b>'+f0(r.dps)+'</b> DPS per enemy turn, survives <b>'+r.et.toFixed(1)+'</b> enemy turns. ER <b>'+f0(r.v)+'</b>.</p>':'<p class="sub">Wins <b>'+Math.round(r.win*100)+'%</b>, knocks out <b>'+Math.round(r.dmg*100)+'%</b> of enemy HP (opponents at level '+OLv+').</p>';
- r.ids.forEach((id,i)=>{const g=GL.get(id);const imp=r.imps.at(i);const bought=!ST.owned.has(id);h+='<div class="g"><span class="imp">'+(imp?esc(IMPNM.get(imp)):'No imprint')+'</span><b>'+(i+1)+'. '+esc(g.n)+'</b>'+(bought?' <span class="pw">(buy in the shop)</span>':'')+'<table><tr>'+LBL.map(l=>'<th>'+l+'</th>').join('')+'</tr><tr>'+r.ups.at(i).map(v=>'<td'+(v?'':' class="z"')+'>'+v+'</td>').join('')+'</tr></table>'+skills(g)+'</div>'});
- h+='<p class="fine">Level '+L+': every guard of yours is treated as rank '+L+' with '+(L-1)*10+' points. The Quests and PvP tabs now use this team. Read-only: this only reads what the game shows and changes nothing.</p>';res.innerHTML=h};
+ r.ids.forEach((id,i)=>{const g=GL.get(id);const imp=r.imps.at(i);const bought=!ST.owned.has(id);const rk=rankOf(id);const pts=ptsOf(rk);h+='<div class="g"><span class="imp">'+(imp?esc(IMPNM.get(imp)):'No imprint')+'</span><b>'+(i+1)+'. '+esc(g.n)+'</b> <span class="pw">'+(bought?'buy in the shop · ':'')+'rank '+rk+' · '+pts+' points</span><table><tr>'+LBL.map(l=>'<th>'+l+'</th>').join('')+'</tr><tr>'+allocPts(pts,g.bd).map(v=>'<td'+(v?'':' class="z"')+'>'+v+'</td>').join('')+'</tr></table>'+skills(g)+'</div>'});
+ h+='<p class="fine">The search treats every guard as rank '+L+' (your level). The points shown are for each guard\u2019s real rank, so they match what the game lets you spend. The Quests and PvP tabs now use this team. Read-only: this only reads what the game shows and changes nothing.</p>';res.innerHTML=h};
 $('#hrs').onchange=()=>renderPlan();
 let win=null;
 const back=()=>{win=null;root.appendChild(panel);panel.hidden=true;$('.split').hidden=false};
