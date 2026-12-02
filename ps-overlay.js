@@ -204,36 +204,43 @@ function scan(){
 // ---- UI in a shadow root so the game's styles and taps don't mix with ours ----
 const host=document.createElement('div');host.id='ps-finder-overlay';host.style.cssText='position:fixed;inset:auto 12px 12px auto;z-index:2147483647;';
 const root=host.attachShadow({mode:'open'});
-for(const ev of ['pointerdown','pointerup','mousedown','mouseup','touchstart','touchend','click','wheel','touchmove'])host.addEventListener(ev,e=>e.stopPropagation(),{passive:true});
-root.innerHTML=`<style>
+const STYLE=`
 :host{all:initial}
 *{box-sizing:border-box;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-.fab{width:56px;height:56px;border-radius:50%;border:0;background:#0e7c86;color:#fff;font:700 15px system-ui;box-shadow:0 4px 14px rgba(0,0,0,.35);cursor:pointer}
-.panel{position:fixed;left:8px;right:8px;bottom:76px;max-height:78vh;overflow:auto;background:#fff;color:#18213a;border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.4);padding:14px;font-size:14px;line-height:1.45}
-@media(min-width:620px){.panel{left:auto;width:420px}}
+.fab{width:64px;height:64px;border-radius:50%;border:0;background:#0e7c86;color:#fff;font:700 16px system-ui;box-shadow:0 4px 14px rgba(0,0,0,.35);cursor:pointer}
+.panel{position:fixed;left:8px;right:8px;bottom:76px;max-height:78vh;overflow:auto;background:#fff;color:#18213a;border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.4);padding:18px;font-size:16px;line-height:1.5}
+@media(min-width:620px){.panel{left:auto;width:540px}}
 .panel[hidden]{display:none}
-h2{font-size:17px;margin:0 0 8px}
+h2{font-size:21px;margin:0 0 10px}
 .st{margin:0 0 10px;padding:0;list-style:none}.st li{margin:2px 0}.ok{color:#0a7a3e}.todo{color:#b25b00}
-label{display:block;font-size:12.5px;color:#55607a;margin:8px 0 2px}
-select{width:100%;font:inherit;font-size:13.5px;padding:7px;border:1px solid #d5dbe6;border-radius:8px;background:#f3f5f9;color:#18213a}
-.go{width:100%;margin-top:12px;padding:11px;border:0;border-radius:10px;background:#0e7c86;color:#fff;font:600 15px system-ui;cursor:pointer}.go:disabled{opacity:.45}
-.res{margin-top:12px}.sub{color:#55607a;margin:0 0 8px;font-size:13px}
-.g{border:1px solid #d5dbe6;border-radius:10px;padding:9px;margin:8px 0}
-.g b{font-size:15px}.imp{float:right;color:#0e7c86;font-weight:600;font-size:13px}
-table{width:100%;border-collapse:collapse;text-align:center;margin:6px 0;font-size:12px}th{color:#55607a;font-weight:600}td{font-weight:700;font-size:15px}td.z{color:#9aa5c0;font-weight:400}
-.sk{font-size:12.5px;margin:2px 0}.sk span{color:#55607a}.skip{opacity:.7}.pw{color:#55607a;font-size:11.5px}
-.fine{font-size:11.5px;color:#55607a;margin-top:8px}.x{float:right;background:none;border:0;font-size:20px;line-height:1;color:#55607a;cursor:pointer}
-@media(prefers-color-scheme:dark){.panel{background:#171e33;color:#e6eaf4}select{background:#0f1424;color:#e6eaf4;border-color:#2a3452}.g{border-color:#2a3452}.sub,label,th,.sk span,.pw,.fine,.x{color:#9aa5c0}.imp{color:#3fb8c2}.fab,.go{background:#3fb8c2;color:#0f1424}}
-</style>
+label{display:block;font-size:14px;color:#55607a;margin:8px 0 2px}
+select{width:100%;font:inherit;font-size:15.5px;padding:10px;border:1px solid #d5dbe6;border-radius:8px;background:#f3f5f9;color:#18213a}
+.go{width:100%;margin-top:12px;padding:14px;border:0;border-radius:12px;background:#0e7c86;color:#fff;font:600 17px system-ui;cursor:pointer}.go:disabled{opacity:.45}.split{width:100%;margin-top:8px;padding:11px;border:1px solid #0e7c86;border-radius:12px;background:none;color:#0e7c86;font:600 15.5px system-ui;cursor:pointer}.split[hidden]{display:none}body.win{margin:0}body.win .panel{position:static;max-height:none;overflow:visible;box-shadow:none;border-radius:0;width:auto;left:auto;right:auto}body.win .x{display:none}
+.res{margin-top:12px}.sub{color:#55607a;margin:0 0 10px;font-size:15px}
+.g{border:1px solid #d5dbe6;border-radius:12px;padding:12px;margin:10px 0}
+.g b{font-size:18px}.imp{float:right;color:#0e7c86;font-weight:600;font-size:15px}
+table{width:100%;border-collapse:collapse;text-align:center;margin:8px 0;font-size:13.5px}th{color:#55607a;font-weight:600}td{font-weight:700;font-size:19px}td.z{color:#9aa5c0;font-weight:400}
+.sk{font-size:14.5px;margin:3px 0}.sk span{color:#55607a}.skip{opacity:.7}.pw{color:#55607a;font-size:13px}
+.fine{font-size:13px;color:#55607a;margin-top:10px}.x{float:right;background:none;border:0;font-size:26px;padding:0 4px;line-height:1;color:#55607a;cursor:pointer}
+@media(prefers-color-scheme:dark){body{background:#171e33}.panel{background:#171e33;color:#e6eaf4}select{background:#0f1424;color:#e6eaf4;border-color:#2a3452}.g{border-color:#2a3452}.sub,label,th,.sk span,.pw,.fine,.x{color:#9aa5c0}.imp{color:#3fb8c2}.fab,.go{background:#3fb8c2;color:#0f1424}}
+`;
+for(const ev of ['pointerdown','pointerup','mousedown','mouseup','touchstart','touchend','click','wheel','touchmove'])host.addEventListener(ev,e=>e.stopPropagation(),{passive:true});
+root.innerHTML=`<style>${STYLE}</style>
 <div class="panel" hidden><button class="x" aria-label="Close">×</button><h2>Team finder</h2>
 <ul class="st"></ul>
 <label for="m">Imprints to consider</label><select id="m"><option value="now">Only what I can get now ($3,000 shop ones + Water)</option><option value="stat">Stat and element imprints</option><option value="all">Any imprint</option></select>
 <label for="o">Opponents</label><select id="o"><option value="dummy">Training dummies (top-team guards, unlimited HP)</option><option value="top">The 32 strongest teams</option><option value="near">Teams near my level</option></select>
 <label for="ol">Opponent level</label><select id="ol"><option value="80">Level 80, fully maxed</option><option value="0">My level</option></select>
-<button class="go">Find my best team</button><div class="res" aria-live="polite"></div></div>
+<button class="go">Find my best team</button><button class="split">Split view: open in its own window</button><div class="res" aria-live="polite"></div></div>
 <button class="fab" aria-label="Open team finder">TEAM</button>`;
-const $=s=>root.querySelector(s);
-const panel=$('.panel');$('.fab').onclick=()=>{panel.hidden=!panel.hidden;if(!panel.hidden)scan()};$('.x').onclick=()=>{panel.hidden=true};
+const panel=root.querySelector('.panel');const $=s=>panel.querySelector(s)||root.querySelector(s);let win=null;
+const back=()=>{win=null;root.appendChild(panel);panel.hidden=true;$('.split').hidden=false};
+const openSplit=()=>{const w=window.open('','ps-finder-split');if(!w){$('.res').innerHTML='<p class="sub">Chrome blocked the new window. Allow pop-ups for this site (Chrome \u22ee \u2192 Settings \u2192 Site settings \u2192 Pop-ups), then try again.</p>';return}
+ const d=w.document;d.open();d.write('<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Team finder</title></head><body class="win"></body></html>');d.close();
+ const st=d.createElement('style');st.textContent=STYLE.replace(':host{all:initial}','');d.head.appendChild(st);d.body.appendChild(d.adoptNode(panel));panel.hidden=false;$('.split').hidden=true;win=w;scan();
+ const t=setInterval(()=>{if(!win||win.closed){clearInterval(t);if(win)back()}},1000)};
+$('.fab').onclick=()=>{if(win&&!win.closed){try{win.focus()}catch(e){}return}panel.hidden=!panel.hidden;if(!panel.hidden)scan()};
+$('.split').onclick=openSplit;$('.x').onclick=()=>{panel.hidden=true};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 let busy=false;
 function render(){const ul=$('.st');if(!ul)return;const li=(ok,t)=>'<li class="'+(ok?'ok':'todo')+'">'+(ok?'✓ ':'• ')+t+'</li>';
@@ -243,7 +250,7 @@ const skills=g=>{const a=g.bd[0],m=g.bd[2];const fits=t=>t===1?a>0:m>0;const ex=
 const LBL=['ATK','DEF','MATK','MDEF','AGI','INT'];
 $('.go').onclick=async()=>{scan();if(busy||!ST.ownedSeen)return;busy=true;render();const res=$('.res');res.innerHTML='<p class="sub" id="s">Starting…</p>';
  const L=ST.lvl;const OL=+$('#ol').value||0;const own=[...new Set([...ST.owned.keys(),...ST.buy])].filter(id=>GL.has(id));
- let r=null;try{r=await search(ENV,own,L,m=>{const s=root.getElementById('s');if(s)s.textContent=m},$('#m').value,null,$('#o').value,OL)}catch(e){res.innerHTML='<p class="sub">Something went wrong: '+esc(e.message)+'</p>'}
+ let r=null;try{r=await search(ENV,own,L,m=>{const s=panel.querySelector('#s');if(s)s.textContent=m},$('#m').value,null,$('#o').value,OL)}catch(e){res.innerHTML='<p class="sub">Something went wrong: '+esc(e.message)+'</p>'}
  busy=false;render();if(!r){if(!res.textContent.includes('wrong'))res.innerHTML='<p class="sub">No legal team found.</p>';return}
  const OLv=OL||L;const f0=x=>Math.round(x).toLocaleString();
  let h=r.nd?'<p class="sub">Vs '+r.nd+' level-'+OLv+' training dummies: <b>'+f0(r.tdo)+'</b> TDO, <b>'+f0(r.dps)+'</b> DPS per enemy turn, survives <b>'+r.et.toFixed(1)+'</b> enemy turns. ER <b>'+f0(r.v)+'</b>.</p>':'<p class="sub">Wins <b>'+Math.round(r.win*100)+'%</b>, knocks out <b>'+Math.round(r.dmg*100)+'%</b> of enemy HP (opponents at level '+OLv+').</p>';
@@ -251,7 +258,7 @@ $('.go').onclick=async()=>{scan();if(busy||!ST.ownedSeen)return;busy=true;render
  h+='<p class="fine">Level '+L+': every guard of yours is treated as rank '+L+' with '+(L-1)*10+' points. Read-only: this only reads what the game shows on screen and changes nothing.</p>';res.innerHTML=h};
 document.documentElement.appendChild(host);
 let tm=0;const mo=new MutationObserver(()=>{clearTimeout(tm);tm=setTimeout(scan,400)});mo.observe(document.body,{childList:true,subtree:true});
-window.__psFinder={toggle:()=>{panel.hidden=!panel.hidden;if(!panel.hidden)scan()}};
+window.__psFinder={toggle:()=>{if(win&&!win.closed){try{win.focus()}catch(e){}return}panel.hidden=!panel.hidden;if(!panel.hidden)scan()}};
 scan();panel.hidden=false;
 
 })();
